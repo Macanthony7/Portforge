@@ -13,7 +13,7 @@ export default function Navbar() {
             <div className="hidden md:flex gap-8 text-xs uppercase tracking-widest text-muted">
                 <Link href="#features" className="hover:text-accent transition-colors hover:text-silver">Features</Link>
                 <Link href="#terminal" className="hover:text-accent transition-colors hover:text-silver">Templates</Link>
-                <Link href="#" className="hover:text-accent transition-colors hover:text-silver">Documentation</Link>
+                <a href="https://github.com/Macanthony7/Portforge/tree/main/docs" className="hover:text-accent transition-colors hover:text-silver">Documentation</a>
             </div>
             <div className="flex items-center gap-3">
                 <Link href="/dashboard" className="btn-purple px-4 py-2 text-xs uppercase tracking-widest rounded-none">

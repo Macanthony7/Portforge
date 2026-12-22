@@ -20,6 +20,12 @@ export interface CVSSResult {
   colorClass: string
 }
 
+/** The spec rounds up, not to nearest. Integer maths avoids floating-point surprises (spec appendix A). */
+function roundUp(value: number): number {
+  const n = Math.round(value * 100000)
+  return n % 10000 === 0 ? n / 100000 : (Math.floor(n / 10000) + 1) / 10
+}
+
 export function calculateCVSS(metrics: CVSSMetrics): CVSSResult {
   const av = AV_WEIGHTS[metrics.AV]
   const ac = AC_WEIGHTS[metrics.AC]
@@ -35,11 +41,9 @@ export function calculateCVSS(metrics: CVSSMetrics): CVSSResult {
 
   let impact: number
   if (metrics.S === 'U') {
-    impact = iss < 0 ? 0 : 6.42 * iss
+    impact = 6.42 * iss
   } else {
-    impact = iss < 0 ? 0 : 7.52 * (iss - 0.029) - 3.25 * Math.pow(iss - 0.02, 15)
-    if (impact > 10) impact = 10
-    if (impact < 0) impact = 0
+    impact = 7.52 * (iss - 0.029) - 3.25 * Math.pow(iss - 0.02, 15)
   }
 
   const exploitability = 8.22 * av * ac * pr * ui
@@ -55,8 +59,7 @@ export function calculateCVSS(metrics: CVSSMetrics): CVSSResult {
     }
   }
 
-  // Round to 1 decimal place
-  const score = Math.round(baseScore * 10) / 10
+  const score = roundUp(baseScore)
 
   // Severity rating
   let severity: CVSSResult['severity']
@@ -100,29 +103,9 @@ export function vectorToMetrics(vector: string): CVSSMetrics | null {
   }
 }
 
-export const QUICK_PRESETS: Array<{ name: string; metrics: CVSSMetrics; score: number; severity: CVSSResult['severity'] }> = [
-  {
-    name: 'Critical',
-    metrics: { AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'H', I: 'H', A: 'H' },
-    score: 9.8,
-    severity: 'Critical',
-  },
-  {
-    name: 'High',
-    metrics: { AV: 'N', AC: 'L', PR: 'L', UI: 'N', S: 'U', C: 'H', I: 'H', A: 'N' },
-    score: 8.1,
-    severity: 'High',
-  },
-  {
-    name: 'Medium',
-    metrics: { AV: 'N', AC: 'H', PR: 'L', UI: 'R', S: 'U', C: 'L', I: 'L', A: 'N' },
-    score: 5.0,
-    severity: 'Medium',
-  },
-  {
-    name: 'Low',
-    metrics: { AV: 'L', AC: 'H', PR: 'H', UI: 'R', S: 'U', C: 'N', I: 'L', A: 'N' },
-    score: 1.6,
-    severity: 'Low',
-  },
+export const QUICK_PRESETS: Array<{ name: CVSSResult['severity']; metrics: CVSSMetrics }> = [
+  { name: 'Critical', metrics: { AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'H', I: 'H', A: 'H' } },
+  { name: 'High', metrics: { AV: 'N', AC: 'L', PR: 'L', UI: 'N', S: 'U', C: 'H', I: 'H', A: 'N' } },
+  { name: 'Medium', metrics: { AV: 'N', AC: 'L', PR: 'L', UI: 'N', S: 'U', C: 'L', I: 'L', A: 'N' } },
+  { name: 'Low', metrics: { AV: 'L', AC: 'H', PR: 'H', UI: 'R', S: 'U', C: 'N', I: 'L', A: 'N' } },
 ]

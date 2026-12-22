@@ -1,57 +1,56 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
-import { getProviderName, getSuggestedModels, PROVIDER_CONFIGS } from '@/lib/llm/config'
-import { createLLMClient } from '@/lib/llm/client'
-import type { LLMProvider } from '@/types'
-
-const PROVIDERS = Object.keys(PROVIDER_CONFIGS) as LLMProvider[]
+import { useState, useEffect } from 'react'
+import { SERVICES, getService, loadLLMSettings, saveLLMSettings, clearLLMSettings, resolveConfig, type LLMSettings } from '@/lib/llm/config'
+import { listModels, testConnection } from '@/lib/llm/client'
+import { DESIGN_THEMES, getDefaultTheme, setDefaultTheme } from '@/lib/templates'
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<'llm' | 'preferences' | 'about'>('llm')
-  const [provider, setProvider] = useState<LLMProvider>('anthropic')
-  const [model, setModel] = useState('')
-  const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle')
-  const [testError, setTestError] = useState('')
+  const [settings, setSettings] = useState<LLMSettings>({ service: SERVICES[0].id, services: {} })
+  const [models, setModels] = useState<string[]>([])
+  const [status, setStatus] = useState<{ kind: 'idle' | 'busy' | 'success' | 'error'; message?: string }>({ kind: 'idle' })
+  const [theme, setTheme] = useState('')
 
   useEffect(() => {
-    const saved = localStorage.getItem('portforge_provider')
-    const next = PROVIDERS.includes(saved as LLMProvider) ? (saved as LLMProvider) : 'anthropic'
-    const nextModel = localStorage.getItem('portforge_model') || getSuggestedModels(next)[0] || ''
-    setProvider(next)
-    setModel(nextModel)
-    localStorage.setItem('portforge_provider', next)
-    localStorage.setItem('portforge_model', nextModel)
+    setSettings(loadLLMSettings())
+    setTheme(getDefaultTheme())
   }, [])
 
-  const handleTestConnection = useCallback(async () => {
-    setTestStatus('testing')
-    setTestError('')
-    try {
-      const client = createLLMClient({ provider, model })
-      const result = await client.testConnection()
-      setTestStatus(result.success ? 'success' : 'error')
-      if (!result.success) setTestError(result.error || 'Connection failed')
-    } catch (err) {
-      setTestStatus('error')
-      setTestError(err instanceof Error ? err.message : 'Connection failed')
-    }
-  }, [provider, model])
+  const service = getService(settings.service)
+  const config = resolveConfig(settings)
 
-  const handleProviderChange = (next: LLMProvider) => {
-    setProvider(next)
-    localStorage.setItem('portforge_provider', next)
-    const nextModel = getSuggestedModels(next)[0] || ''
-    setModel(nextModel)
-    localStorage.setItem('portforge_model', nextModel)
-    setTestStatus('idle')
-    setTestError('')
+  function update(next: LLMSettings) {
+    setSettings(next)
+    saveLLMSettings(next)
+    setStatus({ kind: 'idle' })
   }
 
-  const handleModelChange = (value: string) => {
-    setModel(value)
-    localStorage.setItem('portforge_model', value)
-    setTestStatus('idle')
-    setTestError('')
+  function updateService(patch: { apiKey?: string; model?: string; baseUrl?: string }) {
+    update({ ...settings, services: { ...settings.services, [service.id]: { ...settings.services[service.id], ...patch } } })
+  }
+
+  async function run(action: () => Promise<string>) {
+    setStatus({ kind: 'busy' })
+    try {
+      setStatus({ kind: 'success', message: await action() })
+    } catch (err) {
+      setStatus({ kind: 'error', message: err instanceof Error ? err.message : 'Something went wrong' })
+    }
+  }
+
+  const handleTest = () => run(async () => { await testConnection(config); return 'Connected' })
+  const handleLoadModels = () => run(async () => {
+    const found = await listModels(config)
+    setModels(found)
+    return `${found.length} models found. Click the Model box to choose one.`
+  })
+
+  function handleClear() {
+    if (!confirm('Remove all saved API keys and AI settings from this browser?')) return
+    clearLLMSettings()
+    setModels([])
+    setSettings(loadLLMSettings())
+    setStatus({ kind: 'idle' })
   }
 
   return (
@@ -77,94 +76,72 @@ export default function SettingsPage() {
         <div className="space-y-6">
           <div className="space-y-4">
             <div>
-              <label htmlFor="llm-api-style" className="forge-label block mb-2">API Style</label>
-              <select
-                id="llm-api-style"
-                value={provider}
-                onChange={e => handleProviderChange(e.target.value as LLMProvider)}
-                className="forge-input"
-              >
-                {PROVIDERS.map(p => (
-                  <option key={p} value={p}>{getProviderName(p)}</option>
-                ))}
+              <label htmlFor="llm-service" className="forge-label block mb-2">API type</label>
+              <select id="llm-service" value={service.id} className="forge-input"
+                onChange={e => { setModels([]); update({ ...settings, service: e.target.value }) }}>
+                {SERVICES.map(s => <option key={s.id} value={s.id} className="bg-forge-navy text-white">{s.name}</option>)}
               </select>
             </div>
 
             <div>
+              <label htmlFor="llm-base-url" className="forge-label block mb-2">Base URL (optional)</label>
+              <input id="llm-base-url" type="url" value={settings.services[service.id]?.baseUrl ?? ''}
+                onChange={e => updateService({ baseUrl: e.target.value })}
+                placeholder={service.baseUrl} className="forge-input" />
+              <p className="text-xs text-white/40 mt-1">
+                Leave empty for {service.style === 'openai' ? 'OpenAI' : 'Anthropic'}, or enter any compatible service. It must allow calls from web pages (CORS); NVIDIA and Moonshot do not.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="llm-key" className="forge-label block mb-2">API key</label>
+              <input id="llm-key" type="password" autoComplete="off" value={settings.services[service.id]?.apiKey ?? ''}
+                onChange={e => updateService({ apiKey: e.target.value })}
+                placeholder="Paste your key" className="forge-input" />
+              <p className="text-xs text-white/40 mt-1">
+                Saved in this browser and sent only to {config.baseUrl}. Portforge has no server to send it to.
+              </p>
+            </div>
+
+            <div>
               <label htmlFor="llm-model" className="forge-label block mb-2">Model</label>
-              <input
-                id="llm-model"
-                list="model-suggestions"
-                value={model}
-                onChange={e => handleModelChange(e.target.value)}
-                placeholder="Enter a model id"
-                className="forge-input"
-              />
-              <datalist id="model-suggestions">
-                {getSuggestedModels(provider).map(m => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
-              <p className="text-xs text-white/30 mt-1">Pick a suggestion or enter any model id your endpoint accepts.</p>
+              <div className="flex gap-2">
+                <input id="llm-model" list="model-suggestions" value={settings.services[service.id]?.model ?? service.defaultModel ?? ''}
+                  onChange={e => updateService({ model: e.target.value })}
+                  placeholder="Enter a model id, or load the list" className="forge-input" />
+                <button onClick={handleLoadModels} disabled={status.kind === 'busy'} className="forge-btn-secondary shrink-0">Load models</button>
+              </div>
+              <datalist id="model-suggestions">{models.map(m => <option key={m} value={m} />)}</datalist>
             </div>
 
             <div className="flex items-center gap-3 pt-2">
-              <button onClick={handleTestConnection} disabled={testStatus === 'testing'}
-                className="forge-btn-primary">
-                {testStatus === 'testing' ? 'Testing…' : 'Test Connection'}
+              <button onClick={handleTest} disabled={status.kind === 'busy'} className="forge-btn-primary shrink-0">
+                {status.kind === 'busy' ? 'Working…' : 'Test connection'}
               </button>
-
-              {testStatus === 'success' && (
-                <span className="flex items-center gap-1.5 text-sm text-emerald-400">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                  Connected
-                </span>
-              )
-              }
-              {testStatus === 'error' && (
-                <span className="flex items-center gap-1.5 text-sm text-red-400">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                  </svg>
-                  {testError || 'Connection failed'}
-                </span>
-              )}
+              <p role="status" className={`text-sm ${status.kind === 'error' ? 'text-red-400' : 'text-emerald-400'}`}>{status.message}</p>
             </div>
           </div>
 
-          <div className="border-t border-white/5 pt-6 space-y-2">
-            <p className="text-sm text-white/60">
-              Keys stay on the server and are never sent to the browser. The proxy reads them from the server environment:
+          <div className="border-t border-white/5 pt-6 space-y-3">
+            <p className="text-xs text-white/40">
+              Changes save as you type. On a shared computer, clear your keys when you finish, and set a spending limit with your AI service.
             </p>
-            <ul className="text-xs text-white/40 space-y-1 font-mono">
-              {PROVIDERS.map(p => (
-                <li key={p}>{PROVIDER_CONFIGS[p].keyEnv} / {PROVIDER_CONFIGS[p].baseUrlEnv}</li>
-              ))}
-            </ul>
-            <p className="text-xs text-white/30">
-              Point a style at a gateway by setting its base URL env var. No keys are stored or read in the browser.
-            </p>
+            <button onClick={handleClear} className="text-sm text-red-400 hover:text-red-300 transition-colors">Clear all saved API keys</button>
           </div>
         </div>
-      )
-      }
+      )}
 
       {activeTab === 'preferences' && (
         <div className="space-y-6">
           <div>
-            <label className="forge-label block mb-2">Theme</label>
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                { id: 'cyber-dark-terminal', name: 'Dark Terminal', desc: 'Black bg · monospace accents' },
-                { id: 'cyber-forge-dark', name: 'Forge Dark', desc: 'Navy bg · purple accents' },
-                { id: 'cyber-audit-light', name: 'Audit Light', desc: 'White bg · client-ready' },
-              ].map(theme => (
-                <div key={theme.id} className="forge-card p-4 cursor-pointer hover:border-white/20 transition-all">
-                  <h3 className="text-sm font-medium mb-1 text-white">{theme.name}</h3>
-                  <p className="text-xs text-white/40">{theme.desc}</p>
-                </div>
+            <h2 className="forge-label block mb-2">Report theme for new projects</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {DESIGN_THEMES.map(t => (
+                <button key={t.id} aria-pressed={theme === t.id} onClick={() => { setTheme(t.id); setDefaultTheme(t.id) }}
+                  className={`p-4 rounded-xl border text-left transition-all ${theme === t.id ? 'border-forge-purple bg-forge-purple/10' : 'border-white/10 hover:border-white/20'}`}>
+                  <h3 className="text-sm font-medium mb-1 text-white">{t.name}</h3>
+                  <p className="text-xs text-white/40">{t.description}</p>
+                </button>
               ))}
             </div>
           </div>
@@ -206,14 +183,13 @@ export default function SettingsPage() {
           <div className="border-t border-white/5 pt-6 space-y-3">
             <h3 className="text-sm font-medium text-white">Links</h3>
             <div className="space-y-2">
-              <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="text-sm text-forge-lilac hover:text-white transition-colors block">GitHub Repository</a>
-              <a href="#" className="text-sm text-forge-lilac hover:text-white transition-colors block">Documentation</a>
-              <a href="#" className="text-sm text-forge-lilac hover:text-white transition-colors block">License (MIT)</a>
+              <a href="https://github.com/Macanthony7/Portforge" target="_blank" rel="noopener noreferrer" className="text-sm text-forge-lilac hover:text-white transition-colors block">GitHub Repository</a>
+              <a href="https://github.com/Macanthony7/Portforge/tree/main/docs" target="_blank" rel="noopener noreferrer" className="text-sm text-forge-lilac hover:text-white transition-colors block">Documentation</a>
             </div>
           </div>
 
           <div className="p-4 bg-white/5 rounded-lg border border-white/10">
-            <p className="text-xs text-white/30">Data is stored locally. LLM keys stay on the server.</p>
+            <p className="text-xs text-white/30">Projects and API keys are stored in this browser. Portforge has no server.</p>
           </div>
         </div>
       )

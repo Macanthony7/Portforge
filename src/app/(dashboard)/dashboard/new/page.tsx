@@ -1,16 +1,18 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createProject } from '@/lib/db'
-import { TEMPLATES, DESIGN_THEMES } from '@/lib/templates'
+import { TEMPLATES, DESIGN_THEMES, getDefaultTheme } from '@/lib/templates'
 
 export default function NewProjectPage() {
   const router = useRouter()
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [title, setTitle] = useState('')
   const [selectedTemplate, setSelectedTemplate] = useState<string>('')
-  const [selectedTheme, setSelectedTheme] = useState<string>('cyber-dark-terminal')
+  const [selectedTheme, setSelectedTheme] = useState<string>(DESIGN_THEMES[0].id)
   const [creating, setCreating] = useState(false)
+
+  useEffect(() => setSelectedTheme(getDefaultTheme()), [])
 
   const templates = TEMPLATES
   const themes = DESIGN_THEMES
@@ -31,7 +33,7 @@ export default function NewProjectPage() {
       content: {},
     })
 
-    router.push(`/project/${project.id}`)
+    router.push(`/project?id=${project.id}`)
   }
 
   return (

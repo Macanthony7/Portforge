@@ -1,30 +1,24 @@
 'use client'
-import { useState, useCallback, useEffect } from 'react'
+import { useState } from 'react'
 import { calculateCVSS, type CVSSResult, QUICK_PRESETS } from '@/lib/cvss/calculator'
 import type { CVSSMetrics } from '@/types'
 
 interface CVSSCalculatorProps {
   initialMetrics?: CVSSMetrics
-  onChange?: (result: CVSSResult) => void
+  onApply: (result: CVSSResult) => void
   onClose?: () => void
 }
 
 const defaultMetrics: CVSSMetrics = { AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'H', I: 'H', A: 'H' }
 
-export function CVSSCalculator({ initialMetrics, onChange, onClose }: CVSSCalculatorProps) {
+export function CVSSCalculator({ initialMetrics, onApply, onClose }: CVSSCalculatorProps) {
   const [metrics, setMetrics] = useState<CVSSMetrics>(initialMetrics || defaultMetrics)
-  const [result, setResult] = useState<CVSSResult>(calculateCVSS(initialMetrics || defaultMetrics))
   const [copied, setCopied] = useState(false)
+  const result = calculateCVSS(metrics)
 
-  useEffect(() => {
-    const res = calculateCVSS(metrics)
-    setResult(res)
-    onChange?.(res)
-  }, [metrics, onChange])
-
-  const updateMetric = useCallback(<K extends keyof CVSSMetrics>(key: K, value: CVSSMetrics[K]) => {
+  const updateMetric = <K extends keyof CVSSMetrics>(key: K, value: CVSSMetrics[K]) => {
     setMetrics(prev => ({ ...prev, [key]: value }))
-  }, [])
+  }
 
   const handleCopy = () => {
     navigator.clipboard.writeText(`${result.vector} (Score: ${result.score.toFixed(1)}, Severity: ${result.severity})`)
@@ -82,7 +76,7 @@ export function CVSSCalculator({ initialMetrics, onChange, onClose }: CVSSCalcul
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-lg font-semibold text-white">CVSS v3.1 Calculator</h2>
         {onClose && (
-          <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
+          <button onClick={onClose} aria-label="Close calculator" className="text-white/40 hover:text-white transition-colors">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
@@ -91,12 +85,12 @@ export function CVSSCalculator({ initialMetrics, onChange, onClose }: CVSSCalcul
       </div>
 
       {/* Presets */}
-      <div className="flex items-center gap-2 mb-6">
+      <div className="flex flex-wrap items-center gap-2 mb-6">
         <span className="text-xs text-white/40 mr-1">Quick select:</span>
         {QUICK_PRESETS.map(p => (
           <button key={p.name} onClick={() => selectPreset(p)}
             className="text-xs px-3 py-1.5 rounded-lg bg-ui-05 hover-bg-ui-10 border border-ui-10 transition-all">
-            {p.name} ({p.score})
+            {p.name} ({calculateCVSS(p.metrics).score.toFixed(1)})
           </button>
         ))}
       </div>
@@ -104,20 +98,22 @@ export function CVSSCalculator({ initialMetrics, onChange, onClose }: CVSSCalcul
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         {(Object.keys(options) as Array<keyof typeof options>).map(key => (
           <div key={key} className="space-y-1.5">
-            <label className="text-xs font-medium uppercase tracking-wider text-white/40">
+            <label htmlFor={`cvss-${key}`} className="text-xs font-medium uppercase tracking-wider text-white/40">
               {key === 'AV' ? 'Attack Vector' : key === 'AC' ? 'Attack Complexity' : key === 'PR' ? 'Privileges Required' : key === 'UI' ? 'User Interaction' : key === 'S' ? 'Scope' : key === 'C' ? 'Confidentiality' : key === 'I' ? 'Integrity' : 'Availability'}
             </label>
             <select
+              id={`cvss-${key}`}
               value={metrics[key]}
               onChange={e => updateMetric(key, e.target.value as CVSSMetrics[typeof key])}
               className="w-full bg-ui-05 border border-ui-10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-forge-purple/60 transition-colors appearance-none"
             >
               {options[key].map(opt => (
                 <option key={opt.value} value={opt.value} className="bg-forge-navy text-white">
-                  {opt.label} — {opt.desc.slice(0, 50)}...
+                  {opt.label}
                 </option>
               ))}
             </select>
+            <p className="text-xs text-white/40">{options[key].find(opt => opt.value === metrics[key])?.desc}</p>
           </div>
         ))}
       </div>
@@ -133,9 +129,10 @@ export function CVSSCalculator({ initialMetrics, onChange, onClose }: CVSSCalcul
           </div>
           <p className="font-mono text-xs text-white/40 break-all">{result.vector}</p>
         </div>
-        <button onClick={handleCopy} className="forge-btn-secondary text-xs shrink-0 ml-4">
-          {copied ? 'Copied!' : 'Copy Vector'}
-        </button>
+        <div className="flex flex-col gap-2 shrink-0 ml-4">
+          <button onClick={() => onApply(result)} className="forge-btn-primary text-xs">Use this score</button>
+          <button onClick={handleCopy} className="forge-btn-secondary text-xs">{copied ? 'Copied!' : 'Copy vector'}</button>
+        </div>
       </div>
     </div>
   )

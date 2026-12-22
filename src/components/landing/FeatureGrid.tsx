@@ -7,7 +7,7 @@ const features = [
   {
     id: "01 // PRIVACY",
     title: "Privacy-First",
-    desc: "All project data is stored locally via IndexedDB. LLM keys stay on the server and are never sent to the browser.",
+    desc: "No accounts, no database, no Portforge server. Projects and API keys stay in your browser; report text goes only to the AI service you choose.",
     icon: Activity,
     span: "md:col-span-7",
     bg: "bg-[#0A0A0F]",
@@ -16,11 +16,11 @@ const features = [
   {
     id: "02 // LLM",
     title: "Multi-Model AI Support",
-    desc: "Two API styles — OpenAI-compatible and Anthropic-compatible — cover OpenAI, Anthropic, and gateways like Groq, Moonshot, GLM, and NVIDIA NIM. Keys are configured server-side.",
+    desc: "Use your own key with any OpenAI-compatible or Anthropic-compatible service that accepts browser calls, or with a local model.",
     icon: Zap,
     span: "md:col-span-5",
     bg: "bg-[#050507]",
-    tags: ["2 API Styles", "Server-Side Keys"],
+    tags: ["Any Provider", "BYO Key"],
   },
   {
     id: "03 // CVSS",
@@ -43,20 +43,20 @@ const features = [
   {
     id: "05 // EXPORT",
     title: "Markdown & PDF Export",
-    desc: "Export your projects to Markdown for version control, or generate PDFs for client deliverables. Export history tracking per project.",
+    desc: "Export your projects to Markdown for version control, or save a themed PDF for client deliverables.",
     icon: Activity,
     span: "md:col-span-7",
     bg: "bg-[#0A0A0F]",
-    tags: ["Markdown", "PDF", "History"],
+    tags: ["Markdown", "PDF"],
   },
   {
     id: "06 // LOCAL",
     title: "Local-First Architecture",
-    desc: "Project data lives in the browser; only LLM calls use the app's built-in server proxy. Optional Supabase integration for cloud-backed workflows.",
+    desc: "The whole app is static files. Host it anywhere for free, or run it on your own machine.",
     icon: Zap,
     span: "md:col-span-5",
     bg: "bg-[#050507]",
-    tags: ["Local Data", "Optional Cloud"],
+    tags: ["Static Site", "Open Source"],
   },
 ];
 

@@ -1,7 +1,29 @@
-import type { Template, CareerTrack } from '@/types'
+import type { Template, CareerTrack, CVSSFinding } from '@/types'
 
 const TRACK_CONTEXT: Record<CareerTrack, string> = {
   cybersecurity: 'cybersecurity professional, penetration tester, or security researcher',
+}
+
+/** Reads a stored cvss-table answer. */
+export function parseFindings(answer: string | undefined): CVSSFinding[] {
+  try {
+    const parsed = JSON.parse(answer || '[]')
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function findingsToText(findings: CVSSFinding[]): string {
+  return findings
+    .filter(f => f.name.trim() || f.cvssVector)
+    .map(f => [
+      `- ${f.name.trim() || 'Unnamed finding'}`,
+      f.cvssVector && `  CVSS: ${f.cvssScore.toFixed(1)} (${f.severity}) ${f.cvssVector}`,
+      f.impact.trim() && `  Impact: ${f.impact.trim()}`,
+      f.remediation.trim() && `  Remediation: ${f.remediation.trim()}`,
+    ].filter(Boolean).join('\n'))
+    .join('\n')
 }
 
 export function buildDocumentPrompt(
@@ -10,7 +32,9 @@ export function buildDocumentPrompt(
 ): string {
   const answersText = template.question_schema
     .map(q => {
-      const answer = answers[q.id]
+      const answer = q.input_type === 'cvss-table'
+        ? findingsToText(parseFindings(answers[q.id]))
+        : answers[q.id]?.trim()
       if (!answer) return null
       return `### ${q.section} — ${q.question}\n${answer}`
     })
@@ -26,10 +50,10 @@ CRITICAL INSTRUCTIONS:
 - Use professional tone appropriate for a ${TRACK_CONTEXT.cybersecurity}'s portfolio or client deliverable
 - Structure the document with clear markdown headings (##, ###)
 - Where code was provided, include it in proper code blocks with language tags
-- Where information is sparse, infer professionally — never leave sections empty
+- Never invent findings, evidence, hosts, dates or scores. Where information is missing, say so briefly
 - The document must be immediately shareable with a recruiter or client
 - Use markdown: headings, code blocks, bold, tables, bullet lists
-- When a CVSS vector string is present, include it in the findings table
+- When CVSS scores and vector strings are present, copy them exactly into the findings table
 
 OUTPUT SECTIONS TO INCLUDE:
 ${template.output_structure.map((s, i) => `${i + 1}. ${s.title}`).join('\n')}

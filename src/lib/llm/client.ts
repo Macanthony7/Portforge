@@ -1,130 +1,79 @@
 import type { LLMConfig } from '@/types'
-import { getAdapter } from './providers'
+import { ADAPTERS, readSSE } from './providers'
 
-export interface GenerateOptions {
-  prompt: string
-  maxTokens?: number
-  onChunk?: (chunk: string) => void
+// Requests go straight from this browser to the service the user picked. Portforge has no server.
+
+function checkConfig(config: LLMConfig) {
+  if (!config.apiKey && config.baseUrl.startsWith('https://')) {
+    throw new Error('No API key set. Add yours in Settings → LLM Configuration.')
+  }
 }
 
-async function errorMessage(res: Response): Promise<string> {
+async function request(config: LLMConfig, path: string, body?: unknown): Promise<Response> {
+  let res: Response
+  try {
+    res = await fetch(config.baseUrl + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { ...ADAPTERS[config.style].headers(config.apiKey), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    // Browsers hide the reason, so name the likely ones.
+    throw new Error(`Could not reach ${config.baseUrl}. Check your connection and the URL. Some services, such as NVIDIA and Moonshot, block calls from web pages; OpenRouter offers many of the same models.`)
+  }
+  if (res.ok) return res
+
   const text = await res.text().catch(() => '')
+  let message = text.slice(0, 300)
   try {
     const parsed = JSON.parse(text)
-    const message = typeof parsed?.error === 'string' ? parsed.error : parsed?.error?.message
-    if (typeof message === 'string') return message
+    message = parsed?.error?.message ?? parsed?.message ?? message
   } catch {
-    // Not JSON — fall through to the raw body.
+    // Not JSON: keep the raw text.
   }
-  return text || `HTTP ${res.status}`
+  throw new Error(`The AI service returned an error (${res.status}): ${message || 'no details given'}`)
 }
 
-export class LLMClient {
-  constructor(private config: LLMConfig) {}
-
-  private get adapter() {
-    return getAdapter(this.config.provider)
-  }
-
-  async generateText(options: GenerateOptions): Promise<string> {
-    const { prompt, maxTokens = 4096, onChunk } = options
-    const adapter = this.adapter
-
-    const res = await fetch('/api/llm/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: this.config.provider, model: this.config.model, prompt, maxTokens }),
-    })
-
-    if (!res.ok) {
-      throw new Error(`LLM request failed: ${res.status} ${await errorMessage(res)}`)
-    }
-
-    if (!res.body) {
-      throw new Error('No response body')
-    }
-
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    let fullText = ''
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      const chunk = decoder.decode(value, { stream: true })
-      for (const line of chunk.split('\n')) {
-        const trimmed = line.trim()
-        if (!trimmed) continue
-        const result = adapter.parseStream(trimmed)
-        if (result && result.text) {
-          fullText += result.text
-          onChunk?.(result.text)
-        }
-      }
-    }
-
-    return fullText
-  }
-
-  async testConnection(): Promise<{ success: boolean; error?: string }> {
-    try {
-      const res = await fetch('/api/llm/proxy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider: this.config.provider, model: this.config.model, test: true }),
-      })
-
-      if (!res.ok) {
-        return { success: false, error: await errorMessage(res) }
-      }
-
-      const data = await res.json().catch(() => null)
-      if (!data) return { success: false, error: 'Invalid response' }
-      return { success: true }
-    } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : 'Connection failed' }
-    }
-  }
-
-  async *streamText(options: GenerateOptions): AsyncGenerator<string, void, unknown> {
-    const { prompt, maxTokens = 4096 } = options
-    const adapter = this.adapter
-
-    const res = await fetch('/api/llm/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: this.config.provider, model: this.config.model, prompt, maxTokens }),
-    })
-
-    if (!res.ok) {
-      throw new Error(`LLM request failed: ${res.status} ${await errorMessage(res)}`)
-    }
-
-    if (!res.body) {
-      throw new Error('No response body')
-    }
-
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      const chunk = decoder.decode(value, { stream: true })
-      for (const line of chunk.split('\n')) {
-        const trimmed = line.trim()
-        if (!trimmed) continue
-        const result = adapter.parseStream(trimmed)
-        if (result && result.text) {
-          yield result.text
-        }
-      }
-    }
-  }
+function requireModel(config: LLMConfig) {
+  if (!config.model) throw new Error('No model chosen. Pick one in Settings → LLM Configuration.')
 }
 
-export function createLLMClient(config: LLMConfig): LLMClient {
-  return new LLMClient(config)
+export async function generateText(
+  config: LLMConfig,
+  prompt: string,
+  onChunk: (chunk: string) => void,
+): Promise<{ text: string; truncated: boolean }> {
+  checkConfig(config)
+  requireModel(config)
+  const adapter = ADAPTERS[config.style]
+  const res = await request(config, adapter.path, { ...adapter.body(config, prompt, 8192), stream: true })
+  if (!res.body) throw new Error('The AI service sent an empty response.')
+
+  let text = ''
+  let truncated = false
+  for await (const payload of readSSE(res.body)) {
+    if (!payload || payload === '[DONE]') continue
+    let data
+    try { data = JSON.parse(payload) } catch { continue }
+    if (data.error) throw new Error(data.error.message || 'The AI service stopped with an error.')
+    const event = adapter.parse(data)
+    truncated ||= !!event.truncated
+    if (event.text) { text += event.text; onChunk(event.text) }
+  }
+  if (!text.trim()) throw new Error('The AI service returned no text. Try again or choose another model.')
+  return { text, truncated }
+}
+
+export async function testConnection(config: LLMConfig): Promise<void> {
+  checkConfig(config)
+  requireModel(config)
+  const adapter = ADAPTERS[config.style]
+  await request(config, adapter.path, adapter.body(config, 'Say "connected" and nothing else.', 256))
+}
+
+export async function listModels(config: LLMConfig): Promise<string[]> {
+  checkConfig(config)
+  const data = await (await request(config, '/models')).json()
+  // Google prefixes ids with "models/", which its chat endpoint does not need.
+  return ((data?.data ?? []) as { id: string }[]).map(m => m.id.replace(/^models\//, '')).sort()
 }

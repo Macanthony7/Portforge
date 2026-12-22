@@ -53,11 +53,11 @@ ESCALATE if any of them fails, or if the change:
 
 For Portforge, escalate whenever the change also:
 
-- alters `src/app/api/llm/proxy/route.ts` auth (`PROXY_SECRET`), which upstream
-  endpoints it may call, or what report content leaves the machine;
+- adds a server route, or changes how `src/lib/llm/` stores API keys, which
+  hosts it may call, or what report content leaves the machine;
 - changes CVSS scoring or vector handling in `src/lib/cvss/` â€” the scores ship
   in the client deliverable, so a wrong number is a real-world problem;
-- changes the export format or template shape in `src/lib/pdf/`,
+- changes the export format or template shape in `src/app/globals.css` (print),
   `src/lib/templates/` or the Markdown export, or what a client sees in the
   final document;
 - changes the IndexedDB schema in `src/lib/db.ts`, which can strand or silently

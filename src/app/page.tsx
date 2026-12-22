@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Hero from "@/components/landing/Hero";
 import FeatureGrid from "@/components/landing/FeatureGrid";
@@ -35,7 +36,7 @@ export default function LandingPage() {
             <div>
               <h4 className="headline text-xs mb-6 text-silver">Product</h4>
               <ul className="text-muted text-xs space-y-4 uppercase tracking-widest">
-                <li><a href="/dashboard" className="hover:text-accent transition-colors">Dashboard</a></li>
+                <li><Link href="/dashboard" className="hover:text-accent transition-colors">Dashboard</Link></li>
                 <li><a href="#features" className="hover:text-accent transition-colors">Features</a></li>
                 <li><a href="#terminal" className="hover:text-accent transition-colors">Templates</a></li>
               </ul>
@@ -43,9 +44,9 @@ export default function LandingPage() {
             <div>
               <h4 className="headline text-xs mb-6 text-silver">Resources</h4>
               <ul className="text-muted text-xs space-y-4 uppercase tracking-widest">
-                <li><a href="#" className="hover:text-accent transition-colors">Documentation</a></li>
-                <li><a href="#" className="hover:text-accent transition-colors">LLM Providers</a></li>
-                <li><a href="#" className="hover:text-accent transition-colors">CVSS Guide</a></li>
+                <li><a href="https://github.com/Macanthony7/Portforge/tree/main/docs" className="hover:text-accent transition-colors">Documentation</a></li>
+                <li><a href="https://github.com/Macanthony7/Portforge/blob/main/docs/llm-providers.md" className="hover:text-accent transition-colors">LLM Providers</a></li>
+                <li><a href="https://github.com/Macanthony7/Portforge/blob/main/docs/cvss-calculator.md" className="hover:text-accent transition-colors">CVSS Guide</a></li>
               </ul>
             </div>
           </div>

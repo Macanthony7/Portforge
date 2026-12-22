@@ -1,87 +1,65 @@
-import type { LLMProvider } from '@/types'
+import type { LLMConfig, LLMStyle } from '@/types'
 
-export interface StreamChunk {
+export interface StreamEvent {
   text: string
-  done: boolean
+  /** The model hit its output limit, so the document is cut short. */
+  truncated?: boolean
 }
 
-export interface ProviderAdapter {
-  endpoint: (baseUrl: string) => string
+interface Adapter {
+  path: string
   headers: (apiKey: string) => Record<string, string>
-  body: (prompt: string, model: string, maxTokens: number) => unknown
-  parseStream: (line: string) => StreamChunk | null
-  testBody: (model: string) => unknown
+  body: (config: LLMConfig, prompt: string, maxTokens: number) => Record<string, unknown>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  parse: (data: any) => StreamEvent
 }
 
-function openaiCompatibleParse(line: string): StreamChunk | null {
-  if (!line.startsWith('data: ')) return null
-  const data = line.slice(6)
-  if (data === '[DONE]') return { text: '', done: true }
-  try {
-    const parsed = JSON.parse(data)
-    const text = parsed.choices?.[0]?.delta?.content || parsed.choices?.[0]?.text || ''
-    return { text, done: false }
-  } catch {
-    return null
-  }
-}
-
-export const PROVIDER_ADAPTERS: Record<LLMProvider, ProviderAdapter> = {
+export const ADAPTERS: Record<LLMStyle, Adapter> = {
   anthropic: {
-    endpoint: (baseUrl) => `${baseUrl}/messages`,
-    headers: (apiKey) => ({
-      'Content-Type': 'application/json',
+    path: '/messages',
+    headers: apiKey => ({
       'x-api-key': apiKey,
       'anthropic-version': '2023-06-01',
+      // Required by Anthropic for calls made from a web page with the user's own key.
+      'anthropic-dangerous-direct-browser-access': 'true',
     }),
-    body: (prompt, model, maxTokens) => ({
+    body: ({ model }, prompt, maxTokens) => ({
       model,
       max_tokens: maxTokens,
       messages: [{ role: 'user', content: prompt }],
-      stream: true,
     }),
-    parseStream: (line) => {
-      if (!line.startsWith('data: ')) return null
-      const data = line.slice(6)
-      if (data === '[DONE]') return { text: '', done: true }
-      try {
-        const parsed = JSON.parse(data)
-        const text = parsed.delta?.text || ''
-        return { text, done: false }
-      } catch {
-        return null
-      }
-    },
-    testBody: (model) => ({
-      model,
-      max_tokens: 10,
-      messages: [{ role: 'user', content: 'Say "connected" and nothing else.' }],
-      stream: false,
-    }),
+    parse: data => ({ text: data.delta?.text || '', truncated: data.delta?.stop_reason === 'max_tokens' }),
   },
-
   openai: {
-    endpoint: (baseUrl) => `${baseUrl}/chat/completions`,
-    headers: (apiKey) => ({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`,
-    }),
-    body: (prompt, model, maxTokens) => ({
+    path: '/chat/completions',
+    // Local servers often need no key at all.
+    headers: (apiKey): Record<string, string> => (apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+    body: ({ model, baseUrl }, prompt, maxTokens) => ({
       model,
-      max_tokens: maxTokens,
+      // OpenAI's newer models reject max_tokens; most compatible services only know max_tokens.
+      [baseUrl.startsWith('https://api.openai.com') ? 'max_completion_tokens' : 'max_tokens']: maxTokens,
       messages: [{ role: 'user', content: prompt }],
-      stream: true,
     }),
-    parseStream: openaiCompatibleParse,
-    testBody: (model) => ({
-      model,
-      max_tokens: 10,
-      messages: [{ role: 'user', content: 'Say "connected" and nothing else.' }],
-      stream: false,
+    parse: data => ({
+      text: data.choices?.[0]?.delta?.content || '',
+      truncated: data.choices?.[0]?.finish_reason === 'length',
     }),
   },
 }
 
-export function getAdapter(provider: LLMProvider): ProviderAdapter {
-  return PROVIDER_ADAPTERS[provider]
+/** Yields each `data:` payload. Network chunks can end mid-line or mid-character, so partial lines are held back. */
+export async function* readSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  while (true) {
+    const { done, value } = await reader.read()
+    buffer += done ? decoder.decode() + '\n' : decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      if (line.startsWith('data:')) yield line.slice(5).trim()
+    }
+    if (done) return
+  }
 }
