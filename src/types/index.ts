@@ -3,11 +3,13 @@ export type DocumentationMode = 'static' | 'integrative'
 export type ProjectStatus = 'draft' | 'complete' | 'exported'
 export type InputType = 'text' | 'code' | 'image' | 'file' | 'list' | 'cvss-table'
 
-export type LLMProvider = 'openai' | 'anthropic'
+export type LLMStyle = 'openai' | 'anthropic'
 
 export interface LLMConfig {
-  provider: LLMProvider
+  style: LLMStyle
+  baseUrl: string
   model: string
+  apiKey: string
 }
 
 export interface Profile {
@@ -21,6 +23,14 @@ export interface Profile {
   created_at: string
 }
 
+export interface ProjectContent {
+  /** Keyed by question id. A cvss-table answer is a JSON array of CVSSFinding. */
+  answers?: Record<string, string>
+  currentQ?: number
+  generated?: string
+  edited?: string
+}
+
 export interface Project {
   id: string
   title: string
@@ -29,7 +39,7 @@ export interface Project {
   design_theme: string
   status: ProjectStatus
   public: boolean
-  content: Record<string, unknown>
+  content: ProjectContent
   created_at: string
   updated_at: string
 }

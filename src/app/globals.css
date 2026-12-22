@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@config "../../tailwind.config.ts";
 
 @theme {
   --color-bg-primary: #06080f;
@@ -317,4 +318,64 @@
     opacity: 1; 
     transform: translateY(0); 
   }
+}
+
+/* Report themes: used by the preview and by PDF export. */
+.portforge-md, .print-doc {
+  --md-bg: #0f0f14; --md-text: #c9c9d1; --md-heading: #ffffff; --md-accent: #ff6b6b;
+  --md-code: #00ff88; --md-surface: #1a1a22; --md-border: #33333d;
+}
+.portforge-md {
+  color: var(--md-text);
+  background: var(--md-bg);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.portforge-md[data-theme='cyber-dark-terminal'] { font-family: var(--font-geist-mono), monospace; }
+[data-theme='cyber-forge-dark'] {
+  --md-bg: #1a1a2e; --md-text: #cfcfe6; --md-accent: #afa9ec; --md-code: #afa9ec;
+  --md-surface: #242442; --md-border: #3b3b63;
+}
+[data-theme='cyber-audit-light'] {
+  --md-bg: #ffffff; --md-text: #33334a; --md-heading: #1a1a2e; --md-accent: #534ab7;
+  --md-code: #40389a; --md-surface: #f3f2fb; --md-border: #d5d3e8;
+}
+.portforge-md :is(h1, h2, h3, h4, strong) { color: var(--md-heading); font-weight: 600; }
+.portforge-md :is(h1, h2, h3, h4) { line-height: 1.3; break-after: avoid; }
+.portforge-md h1 { font-size: 1.6rem; margin: 1.5rem 0 1rem; padding-bottom: 0.6rem; border-bottom: 2px solid var(--md-accent); }
+.portforge-md h2 { font-size: 1.25rem; margin: 1.75rem 0 0.75rem; }
+.portforge-md h3 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; color: var(--md-accent); }
+.portforge-md h4 { font-size: 0.9rem; margin: 1rem 0 0.5rem; }
+.portforge-md > :first-child { margin-top: 0; }
+.portforge-md p { margin: 0.5rem 0; }
+.portforge-md :is(ul, ol) { margin: 0.6rem 0; padding-left: 1.5rem; }
+.portforge-md ul { list-style: disc; }
+.portforge-md ol { list-style: decimal; }
+.portforge-md li { margin: 0.25rem 0; }
+.portforge-md li::marker { color: var(--md-accent); }
+.portforge-md a { color: var(--md-accent); text-decoration: underline; }
+.portforge-md hr { margin: 1.5rem 0; border: 0; border-top: 1px solid var(--md-border); }
+.portforge-md blockquote { margin: 0.75rem 0; padding-left: 1rem; border-left: 3px solid var(--md-accent); font-style: italic; }
+.portforge-md :is(code, pre) { font-family: var(--font-geist-mono), monospace; font-size: 0.8rem; }
+.portforge-md code { color: var(--md-code); background: var(--md-surface); padding: 0.1em 0.35em; border-radius: 4px; }
+.portforge-md pre { margin: 1rem 0; padding: 0.9rem; background: var(--md-surface); border: 1px solid var(--md-border); border-radius: 6px; white-space: pre-wrap; }
+.portforge-md pre code { padding: 0; background: none; }
+.portforge-md table { width: 100%; margin: 1rem 0; border-collapse: collapse; font-size: 0.8rem; }
+.portforge-md :is(th, td) { padding: 0.5rem 0.7rem; border: 1px solid var(--md-border); text-align: left; vertical-align: top; }
+.portforge-md th { background: var(--md-surface); color: var(--md-heading); }
+.portforge-md tr { break-inside: avoid; }
+
+/* PDF export prints .print-doc and nothing else. */
+.print-doc { display: none; }
+@media print {
+  /* Zero page margin lets dark themes reach the paper edge and drops the browser's own header and footer. */
+  @page { size: A4; margin: 0; }
+  html, body { overflow: visible !important; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-doc { display: table; width: 100%; min-height: 100vh; border-collapse: collapse; }
+  /* Repeated on every page, so text never touches the paper edge. */
+  .print-doc > :is(thead, tfoot) > tr > td { height: 16mm; padding: 0; }
+  .print-doc > tbody > tr > td { padding: 0 18mm; vertical-align: top; }
 }

@@ -35,17 +35,15 @@ LLM settings and export history live in the browser's IndexedDB through
 `src/lib/db.ts`. A new network call, server route or outbound request is the
 exception and gets the hardest look.
 
-- **Server surface**: `src/app/api/llm/proxy/route.ts` is the only server route.
-  Check the `PROXY_SECRET` gate still applies when set, that the API key comes
-  from the request or the named env var and is never logged or echoed, that
-  `customEndpoint` cannot be used to make the server call arbitrary internal
-  addresses (SSRF), and that upstream headers/body are not forwarded blindly
-  enough to leak server-only values.
+- **No server**: the app is a static export. The browser calls the chosen AI
+  service directly from `src/lib/llm/client.ts`. Any server route, proxy or new
+  outbound host is a finding. Check that each service's key is sent only to that
+  service's base URL and is never logged or put in a URL.
 - **XSS and URLs**: `src/components/ui/markdown-renderer.tsx` and
   `markdown-editor.tsx` render author- and LLM-supplied Markdown. No raw HTML
   execution is expected; check that links rendered from Markdown cannot carry
   `javascript:` or `data:` URLs, and that any new raw HTML path is sanitised.
-- **Secrets at rest**: API keys live in IndexedDB and drafts are autosaved.
+- **Secrets at rest**: API keys live in localStorage and drafts are autosaved.
   Keys must never appear in exported Markdown/PDF, in export history, in logs,
   or in anything sent anywhere except the chosen provider.
 - **Report content**: sections hold client-confidential findings. Check that new

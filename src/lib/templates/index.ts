@@ -38,7 +38,7 @@ export const TEMPLATES: Template[] = [
       { id: 'q4', section: 'Methodology', question: 'What methodology or framework was followed?', hint: 'e.g. OWASP Testing Guide, PTES, NIST, custom approach', input_type: 'text', required: true },
       { id: 'q5', section: 'Methodology', question: 'What tools were used during the assessment?', hint: 'e.g. Nmap, Burp Suite, Metasploit, Nikto — one per line', input_type: 'list', required: true },
       { id: 'q6', section: 'Findings', question: 'List each vulnerability found. For each include: name, severity (Critical/High/Medium/Low), description, and evidence.', hint: 'Be as detailed as possible — this is the core of the report', input_type: 'text', required: true },
-      { id: 'q7', section: 'CVSS', question: 'Provide CVSS vector strings and scores for each finding.', hint: 'e.g. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H (Score: 9.8)', input_type: 'cvss-table', required: false },
+      { id: 'q7', section: 'CVSS', question: 'Score each finding with CVSS.', hint: 'Add a row per finding, then press Score to open the CVSS v3.1 calculator.', input_type: 'cvss-table', required: false },
       { id: 'q8', section: 'Remediation', question: 'What are your remediation recommendations for each finding?', hint: 'Be specific — patch versions, config changes, code fixes', input_type: 'text', required: true },
       { id: 'q9', section: 'Summary', question: 'Write a brief executive summary of the overall security posture.', hint: 'Non-technical overview suitable for a manager or client', input_type: 'text', required: true },
     ],
@@ -81,14 +81,18 @@ export const DESIGN_THEMES: DesignTheme[] = [
   { id: 'cyber-audit-light', career_track: 'cybersecurity', name: 'Audit Light', description: 'White bg · structured layout · client-deliverable ready', preview_colors: ['#FFFFFF', '#1A1A2E', '#534AB7'] },
 ]
 
-export function getTemplatesByTrack(): Template[] {
-  return TEMPLATES
-}
-
 export function getTemplateById(id: string): Template | undefined {
   return TEMPLATES.find(t => t.id === id)
 }
 
-export function getThemesByTrack(): DesignTheme[] {
-  return DESIGN_THEMES
+const THEME_KEY = 'portforge_theme'
+
+/** The theme new projects start with. */
+export function getDefaultTheme(): string {
+  const saved = localStorage.getItem(THEME_KEY)
+  return DESIGN_THEMES.some(t => t.id === saved) ? saved! : DESIGN_THEMES[0].id
+}
+
+export function setDefaultTheme(id: string): void {
+  localStorage.setItem(THEME_KEY, id)
 }

@@ -8,9 +8,10 @@ interface MarkdownEditorProps {
   onChange: (value: string) => void
   placeholder?: string
   minHeight?: string
+  theme?: string
 }
 
-export function MarkdownEditor({ value, onChange, placeholder, minHeight = '400px' }: MarkdownEditorProps) {
+export function MarkdownEditor({ value, onChange, placeholder, minHeight = '400px', theme }: MarkdownEditorProps) {
   const [preview, setPreview] = useState(false)
   const taRef = useRef<HTMLTextAreaElement>(null)
 
@@ -67,11 +68,11 @@ export function MarkdownEditor({ value, onChange, placeholder, minHeight = '400p
         </button>
       </div>
       {preview ? (
-        <div className="p-6 overflow-auto" style={{ minHeight }}>
-          {value ? <MarkdownRenderer content={value}/> : <p className="text-white/20 text-sm italic">Nothing to preview yet.</p>}
+        <div className="overflow-auto">
+          <MarkdownRenderer content={value || 'Nothing to preview yet.'} theme={theme} className="p-8 min-h-[600px]"/>
         </div>
       ) : (
-        <textarea ref={taRef} value={value} onChange={e => onChange(e.target.value)}
+        <textarea ref={taRef} aria-label="Document markdown" value={value} onChange={e => onChange(e.target.value)}
           placeholder={placeholder || 'Start writing or let AI generate your document…'}
           className="w-full bg-transparent text-sm text-white/80 p-5 font-mono leading-relaxed resize-none focus:outline-none placeholder:text-white/20"
           style={{ minHeight }} spellCheck={false}/>

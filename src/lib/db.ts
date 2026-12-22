@@ -1,10 +1,10 @@
 import Dexie, { type Table } from 'dexie'
-import type { Project, ProjectSection, LLMConfig, ExportRecord } from '@/types'
+import type { Project, ProjectContent, ProjectSection, ExportRecord } from '@/types'
 
 export class PortforgeDB extends Dexie {
   projects!: Table<Project, string>
   projectSections!: Table<ProjectSection, string>
-  llmConfig!: Table<LLMConfig & { id: string }, string>
+  llmConfig!: Table<{ id: string }, string> // unused; dropping it needs a schema version bump
   exportHistory!: Table<ExportRecord, string>
 
   constructor() {
@@ -41,6 +41,13 @@ export async function updateProject(id: string, updates: Partial<Project>): Prom
   await db.projects.update(id, { ...updates, updated_at: new Date().toISOString() })
 }
 
+/** Updates only the given content fields, so saving an edit never wipes the answers. */
+export async function updateContent(id: string, patch: ProjectContent, updates: Partial<Project> = {}): Promise<void> {
+  await db.projects.where('id').equals(id).modify(p => {
+    Object.assign(p, updates, { content: { ...p.content, ...patch }, updated_at: new Date().toISOString() })
+  })
+}
+
 export async function deleteProject(id: string): Promise<void> {
   await db.projectSections.where('project_id').equals(id).delete()
   await db.exportHistory.where('project_id').equals(id).delete()
@@ -54,22 +61,6 @@ export async function getProjectSections(projectId: string): Promise<ProjectSect
 
 export async function saveSection(section: ProjectSection): Promise<void> {
   await db.projectSections.put(section)
-}
-
-// LLM Config
-export async function getLLMConfig(): Promise<LLMConfig | null> {
-  const config = await db.llmConfig.get('default')
-  if (!config) return null
-  const { ...rest } = config
-  return rest
-}
-
-export async function saveLLMConfig(config: LLMConfig): Promise<void> {
-  await db.llmConfig.put({ ...config, id: 'default' })
-}
-
-export async function clearLLMConfig(): Promise<void> {
-  await db.llmConfig.delete('default')
 }
 
 // Export History

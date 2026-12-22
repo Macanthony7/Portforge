@@ -93,7 +93,7 @@ export default function DashboardPage() {
             {projects.map(project => (
               <Link
                 key={project.id}
-                href={`/project/${project.id}`}
+                href={`/project?id=${project.id}`}
                 className="forge-card p-5 block hover:border-white/20 transition-colors"
               >
                 <div className="flex items-start justify-between gap-3 mb-2">
@@ -102,6 +102,7 @@ export default function DashboardPage() {
                     onClick={(e) => handleDelete(project.id, e)}
                     className="text-xs text-white/30 hover:text-red-400 transition-colors shrink-0"
                     title="Delete"
+                    aria-label={`Delete ${project.title}`}
                   >
                     ✕
                   </button>

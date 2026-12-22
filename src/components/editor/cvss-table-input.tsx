@@ -1,6 +1,7 @@
 'use client'
-import { useState, useCallback } from 'react'
+import { useState } from 'react'
 import { CVSSCalculator } from '@/components/cvss/cvss-calculator'
+import { vectorToMetrics } from '@/lib/cvss/calculator'
 
 import type { CVSSFinding } from '@/types'
 import type { CVSSResult } from '@/lib/cvss/calculator'
@@ -17,23 +18,23 @@ export function CVSSTableInput({ findings, onChange }: CVSSTableInputProps) {
     const newFinding: CVSSFinding = {
       id: `finding_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name: '',
-      severity: 'Medium',
+      severity: 'None',
       cvssScore: 0,
       cvssVector: '',
       impact: '',
       remediation: '',
     }
     onChange([...findings, newFinding])
-    setEditingIndex(findings.length)
   }
 
-  const updateFinding = useCallback((index: number, updates: Partial<CVSSFinding>) => {
+  const updateFinding = (index: number, updates: Partial<CVSSFinding>) => {
     onChange(findings.map((f, i) => i === index ? { ...f, ...updates } : f))
-  }, [findings, onChange])
+  }
 
-  const removeFinding = useCallback((index: number) => {
+  const removeFinding = (index: number) => {
     onChange(findings.filter((_, i) => i !== index))
-  }, [findings, onChange])
+    setEditingIndex(null)
+  }
 
   const handleCVSSResult = (index: number, result: CVSSResult) => {
     updateFinding(index, { cvssScore: result.score, cvssVector: result.vector, severity: result.severity })
@@ -59,14 +60,15 @@ export function CVSSTableInput({ findings, onChange }: CVSSTableInputProps) {
                 value={finding.name}
                 onChange={e => updateFinding(index, { name: e.target.value })}
                 placeholder="Finding name (e.g. SQL Injection)"
+                aria-label="Finding name"
                 className="w-full bg-transparent text-sm font-medium text-white placeholder:text-white/30 focus:outline-none"
               />
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div>
                   <label className="text-xs text-white/30 block mb-1">CVSS Score</label>
                   <div className="flex items-center gap-2">
-                    <span className="text-lg font-bold">{finding.cvssScore.toFixed(1)}</span>
-                    {finding.severity !== 'None' && (
+                    <span className="text-lg font-bold">{finding.cvssVector ? finding.cvssScore.toFixed(1) : '–'}</span>
+                    {finding.cvssVector && (
                       <span className={`text-xs px-2 py-0.5 rounded-full border ${severityColor[finding.severity] || ''}`}>
                         {finding.severity}
                       </span>
@@ -82,6 +84,7 @@ export function CVSSTableInput({ findings, onChange }: CVSSTableInputProps) {
                 value={finding.impact}
                 onChange={e => updateFinding(index, { impact: e.target.value })}
                 placeholder="Describe the impact..."
+                aria-label="Impact"
                 rows={2}
                 className="w-full bg-ui-05 border border-ui-10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-forge-purple/60 resize-none"
               />
@@ -89,6 +92,7 @@ export function CVSSTableInput({ findings, onChange }: CVSSTableInputProps) {
                 value={finding.remediation}
                 onChange={e => updateFinding(index, { remediation: e.target.value })}
                 placeholder="Remediation steps..."
+                aria-label="Remediation"
                 rows={2}
                 className="w-full bg-ui-05 border border-ui-10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-forge-purple/60 resize-none"
               />
@@ -108,8 +112,8 @@ export function CVSSTableInput({ findings, onChange }: CVSSTableInputProps) {
           {editingIndex === index && (
             <div className="border-t border-white/10 pt-4">
               <CVSSCalculator
-                initialMetrics={undefined} // Could pre-fill from existing vector if needed
-                onChange={result => handleCVSSResult(index, result)}
+                initialMetrics={vectorToMetrics(finding.cvssVector) ?? undefined}
+                onApply={result => handleCVSSResult(index, result)}
                 onClose={() => setEditingIndex(null)}
               />
             </div>

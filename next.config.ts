@@ -1,11 +1,8 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  experimental: {
-    serverActions: { allowedOrigins: ['localhost:3000'] },
-  },
-  // Puppeteer needs these excluded from serverless bundling
-  serverExternalPackages: ['puppeteer-core'],
+  // Portforge is plain static files: `npm run build` writes them to out/ and any static host can serve them.
+  output: 'export',
 }
 
 export default nextConfig

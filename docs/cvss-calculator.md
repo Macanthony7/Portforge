@@ -26,18 +26,11 @@ Scores range from **0.0 to 10.0** and map to five severity levels.
 
 ## Using the Calculator in the UI
 
-The CVSS calculator is accessible in two places:
+Create a project with the **Vulnerability Audit Report** template. At the CVSS question, press **Add Finding**, then **Score**.
 
-1. **Standalone** — navigate to the CVSS calculator from the dashboard.
-2. **Inline in a pentest report** — when answering the CVSS question in the `cyber-pentest-report` template, a CVSS table input appears directly in the questionnaire.
-
-### Steps
-
-1. Select a value for each of the 8 metrics (see [Metric Reference](#metric-reference) below).
-2. The score and severity badge update in real time.
-3. The vector string (e.g. `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H`) is generated automatically.
-4. Use **Quick Presets** to jump to a typical score for rapid assessment.
-5. To import an existing vector string, paste it into the vector field — the metrics will populate automatically.
+1. Pick a preset, or set each of the 8 metrics (see [Metric Reference](#metric-reference)).
+2. The score, severity and vector string update as you go.
+3. Press **Use this score** to save it to the finding.
 
 ---
 
@@ -143,8 +136,8 @@ Four presets are available for rapid assessment:
 |--------|----|----|----|----|---|---|---|---|-------|
 | Critical | N | L | N | N | U | H | H | H | 9.8 |
 | High | N | L | L | N | U | H | H | N | 8.1 |
-| Medium | N | H | L | R | U | L | L | N | 5.0 |
-| Low | L | H | H | R | U | N | L | N | 1.6 |
+| Medium | N | L | L | N | U | L | L | N | 5.4 |
+| Low | L | H | H | R | U | N | L | N | 1.8 |
 
 Clicking a preset populates all eight metrics and updates the score instantly.
 
@@ -182,8 +175,6 @@ CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:U/C:L/I:N/A:N  →  2.6 Low
 ---
 
 ## Programmatic Usage
-
-See the [API Reference — CVSS Calculator](./api-reference.md#cvss-calculator) for the full function signatures.
 
 ### Basic Example
 
